@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SKATEABLE PERÚ - Mapa Urbano de Skateabilidad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root{--bg-dark:#0a0a0a;--bg-card:#151515;--bg-card-hover:#1a1a1a;--border:#2a2a2a;--primary:#ff6b35;--primary-glow:rgba(255,107,53,0.3);--accent:#ffd23f;--success:#22c55e;--text:#f5f5f0;--text-muted:#888;--text-dark:#0a0a0a}
+    *{margin:0;padding:0;box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{font-family:'Inter',-apple-system,sans-serif;background:var(--bg-dark);color:var(--text);line-height:1.6;overflow-x:hidden}
+    #root{min-height:100vh}
+    .btn{font-family:'Space Mono',monospace;font-weight:700;text-transform:uppercase;padding:12px 24px;border:2px solid var(--primary);background:transparent;color:var(--primary);cursor:pointer;font-size:12px;letter-spacing:1px;transition:all 0.2s}
+    .btn:hover{background:var(--primary);color:var(--text-dark)}
+    .btn-primary{background:var(--primary);color:var(--text-dark)}
+    .btn-primary:hover{background:#ff8c5a;border-color:#ff8c5a}
+    .btn-sm{padding:8px 16px;font-size:11px}
+    .card{background:var(--bg-card);border:1px solid var(--border);cursor:pointer;transition:all 0.3s}
+    .card:hover{transform:translateY(-4px);background:var(--bg-card-hover);border-color:var(--primary)}
+    .tab{padding:16px 32px;background:transparent;border:none;border-bottom:3px solid transparent;color:var(--text-muted);cursor:pointer;font-family:'Space Mono',monospace;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;transition:all 0.3s}
+    .tab:hover{color:var(--text)}
+    .tab.active{border-bottom-color:var(--primary);color:var(--primary)}
+    .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--bg-card);border:1px solid var(--border);border-radius:4px;font-family:'Space Mono',monospace;font-size:11px;text-transform:uppercase}
+    .badge-guest{background:rgba(255,107,53,0.15);border-color:var(--primary);color:var(--primary)}
+    .badge-registered{background:rgba(34,197,94,0.15);border-color:var(--success);color:var(--success)}
+    .section{padding:80px 20px;border-bottom:1px solid var(--border)}
+    .section-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(2.5rem,8vw,5rem);letter-spacing:2px;line-height:0.95;margin-bottom:16px}
+    .section-subtitle{font-family:'Space Mono',monospace;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--primary);margin-bottom:8px}
+    .input{width:100%;padding:14px 16px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;transition:border-color 0.2s}
+    .input:focus{outline:none;border-color:var(--primary)}
+    .input::placeholder{color:var(--text-muted)}
+    .select{width:100%;padding:14px 16px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;cursor:pointer}
+    .select:focus{outline:none;border-color:var(--primary)}
+    .map-container{width:100%;height:70vh;min-height:500px;background:var(--bg-card);position:relative}
+    #peru-map{width:100%;height:100%;background:#0d0d0d}
+    .leaflet-container{background:#0d0d0d;font-family:'Inter',sans-serif}
+    .custom-marker{background:var(--primary);border:3px solid var(--text);border-radius:50%;width:16px;height:16px;box-shadow:0 0 20px var(--primary-glow);cursor:pointer;transition:transform 0.2s}
+    .custom-marker:hover{transform:scale(1.3)}
+    .custom-marker.has-spots{width:20px;height:20px}
+    .custom-marker.empty{background:var(--text-muted);opacity:0.5}
+    .header{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(10,10,10,0.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);padding:0 20px}
+    .header-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:64px}
+    .logo{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:3px;color:var(--text);text-decoration:none;display:flex;align-items:center;gap:8px}
+    .logo-icon{width:32px;height:32px;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:18px}
+    .nav{display:flex;align-items:center;gap:24px}
+    .nav-link{font-family:'Space Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);text-decoration:none;transition:color 0.2s}
+    .nav-link:hover{color:var(--text)}
+    .hero-map{padding-top:64px;position:relative}
+    .hero-overlay{position:absolute;top:64px;left:0;right:0;z-index:500;padding:40px 20px;pointer-events:none}
+    .hero-content{max-width:500px;pointer-events:auto}
+    .hero-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(3rem,10vw,6rem);line-height:0.9;letter-spacing:3px}
+    .hero-subtitle{font-family:'Space Mono',monospace;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--primary);margin-top:12px}
+    .hero-desc{margin-top:16px;color:var(--text-muted);font-size:14px;max-width:380px}
+    .hero-stats{display:flex;gap:24px;margin-top:24px}
+    .stat-item{display:flex;align-items:center;gap:8px}
+    .stat-icon{font-size:18px}
+    .stat-value{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:var(--text)}
+    .stat-label{font-family:'Space Mono',monospace;font-size:10px;text-transform:uppercase;color:var(--text-muted)}
+    .map-legend{position:absolute;bottom:20px;right:20px;z-index:500;background:rgba(10,10,10,0.9);border:1px solid var(--border);padding:16px;font-size:12px}
+    .legend-item{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .legend-item:last-child{margin-bottom:0}
+    .legend-dot{width:12px;height:12px;border-radius:50%}
+    .legend-dot.active{background:var(--primary)}
+    .legend-dot.empty{background:var(--text-muted);opacity:0.5}
+    .spot-card{padding:0;overflow:hidden}
+    .spot-image{width:100%;height:180px;object-fit:cover;display:block}
+    .spot-content{padding:20px}
+    .spot-type{font-family:'Space Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--primary);margin-bottom:8px}
+    .spot-name{font-family:'Inter',sans-serif;font-size:16px;font-weight:600;margin-bottom:12px}
+    .spot-meta{display:flex;align-items:center;justify-content:space-between}
+    .spot-isk{display:flex;align-items:baseline;gap:4px}
+    .spot-isk-value{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--primary);line-height:1}
+    .spot-isk-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--text-muted)}
+    .spot-visits{font-family:'Space Mono',monospace;font-size:11px;color:var(--text-muted)}
+    .isk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+    .isk-item{background:var(--bg-card);border:1px solid var(--border);padding:20px}
+    .isk-item-icon{font-size:24px;margin-bottom:8px}
+    .isk-item-label{font-family:'Space Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:4px}
+    .isk-item-value{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--text)}
+    .isk-stars{display:flex;gap:2px;margin-top:4px}
+    .star{color:var(--primary)}
+    .star.empty{color:var(--border)}
+    .comment{background:var(--bg-card);border:1px solid var(--border);padding:16px;margin-bottom:12px}
+    .comment-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+    .comment-author{font-family:'Space Mono',monospace;font-size:12px;font-weight:700}
+    .comment-date{font-family:'Space Mono',monospace;font-size:10px;color:var(--text-muted)}
+    .comment-text{font-size:14px;line-height:1.6}
+    .comment-pending{border-color:var(--accent);background:rgba(255,210,63,0.05)}
+    .footer{background:var(--bg-card);border-top:1px solid var(--border);padding:60px 20px 40px}
+    .footer-grid{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:40px}
+    .footer-brand{max-width:300px}
+    .footer-title{font-family:'Space Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:16px}
+    .footer-link{display:block;color:var(--text);text-decoration:none;font-size:14px;margin-bottom:8px;transition:color 0.2s}
+    .footer-link:hover{color:var(--primary)}
+    .footer-copy{max-width:1200px;margin:40px auto 0;padding-top:24px;border-top:1px solid var(--border);font-family:'Space Mono',monospace;font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center}
+    .container{max-width:1200px;margin:0 auto;padding:0 20px}
+    .text-center{text-align:center}
+    .grid{display:grid;gap:20px}
+    .grid-2{grid-template-columns:repeat(2,1fr)}
+    .grid-3{grid-template-columns:repeat(3,1fr)}
+    .grid-4{grid-template-columns:repeat(4,1fr)}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+    @media(max-width:768px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}.section{padding:60px 16px}.map-container{height:60vh;min-height:400px}.footer-grid{grid-template-columns:1fr 1fr}.footer-copy{flex-direction:column;gap:12px;text-align:center}.hero-overlay{padding:20px}.hero-title{font-size:2.5rem}}
+    ::-webkit-scrollbar{width:8px}
+    ::-webkit-scrollbar-track{background:var(--bg-dark)}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div style="display:flex;align-items:center;justify-content:center;height:100vh">
+      <div style="text-align:center">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:3rem;letter-spacing:3px;animation:pulse 1.5s infinite">SKATEABLE</div>
+        <div style="font-family:'Space Mono',monospace;font-size:11px;color:#888;margin-top:12px">CARGANDO...</div>
+      </div>
+    </div>
+  </div>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="text/babel">
+const{useState,useEffect,useRef}=React;
+const CIUDADES=[
+{id:1,nombre:"Tumbes",region:"Tumbes",lat:-3.5669,lng:-80.4515,spots:[],skateshops:[]},
+{id:2,nombre:"Piura",region:"Piura",lat:-5.1945,lng:-80.6328,spots:[],skateshops:[]},
+{id:3,nombre:"Chiclayo",region:"Lambayeque",lat:-6.7714,lng:-79.8409,spots:[],skateshops:[]},
+{id:4,nombre:"Trujillo",region:"La Libertad",lat:-8.1116,lng:-79.0288,spots:[],skateshops:[]},
+{id:5,nombre:"Chimbote",region:"Áncash",lat:-9.0746,lng:-78.5936,spots:[],skateshops:[]},
+{id:6,nombre:"Huaraz",region:"Áncash",lat:-9.5279,lng:-77.5278,spots:[],skateshops:[]},
+{id:7,nombre:"Lima",region:"Lima",lat:-12.0464,lng:-77.0428,spots:[],skateshops:[]},
+{id:8,nombre:"Ica",region:"Ica",lat:-14.0678,lng:-75.7286,spots:[],skateshops:[]},
+{id:9,nombre:"Nazca",region:"Ica",lat:-14.8299,lng:-75.0106,spots:[],skateshops:[]},
+{id:10,nombre:"Arequipa",region:"Arequipa",lat:-16.4090,lng:-71.5375,spots:[],skateshops:[]},
+{id:11,nombre:"Moquegua",region:"Moquegua",lat:-17.1934,lng:-70.9337,arcgisUrl:"https://storymaps.arcgis.com/stories/95f7e5795c5342ad812b2059afe8b981",
+spots:[
+{id:1,nombre:"Plaza Principal de Moquegua",tipo:"Plaza",foto:"https://images.unsplash.com/photo-1564769625905-50e93615e769?w=800",isk:{seguridad:4,iluminacion:5,accesibilidad:4,funcionamiento:3},descripcion:"Plaza central con bordes de concreto y escaleras amplias. Buenas superficies en mañanas y tardes.",horarios:"Lunes a Domingo: 6:00 AM - 10:00 PM",precauciones:"Alta afluencia de peatones en horas pico."},
+{id:2,nombre:"Skatepark Chen Chen",tipo:"Skatepark",foto:"https://images.unsplash.com/photo-1579974511534-cf65aa4a7e6e?w=800",isk:{seguridad:3,iluminacion:3,accesibilidad:5,funcionamiento:5},descripcion:"Skatepark municipal con half pipe, quarter pipes y área de street.",horarios:"Todos los días: 7:00 AM - 9:00 PM",precauciones:"Iluminación deficiente después de las 7pm."},
+{id:3,nombre:"Alameda Balta",tipo:"Alameda",foto:"https://images.unsplash.com/photo-1551958219-acbc608c6377?w=800",isk:{seguridad:4,iluminacion:4,accesibilidad:5,funcionamiento:4},descripcion:"Alameda peatonal con superficies lisas de concreto.",horarios:"Abierto 24 horas",precauciones:"Zona comercial con tránsito peatonal."}
+],skateshops:[
+{id:1,nombre:"Skate Moquegua",logo:"https://images.unsplash.com/photo-1547447134-cd3f5c716030?w=200",foto:"https://images.unsplash.com/photo-1547447134-cd3f5c716030?w=800",direccion:"Jr. Moquegua 456",referencia:"Frente al parque central",telefono:"958 123 456",telefonoFijo:"053-461234",instagram:"@skatemoquegua",facebook:"facebook.com/skatemoquegua",email:"contacto@skatemoquegua.com",horarios:"Lunes a Sábado: 10:00 AM - 8:00 PM",productos:["Tablas","Ruedas","Trucks","Lijas","Ropa"],servicios:["Armado completo","Cambio de lija","Reparaciones"],especialidad:"Street / Park",descripcion:"Primera skateshop de Moquegua. Más de 5 años apoyando a la escena local.",isk:4.5}
+]},
+{id:12,nombre:"Tacna",region:"Tacna",lat:-18.0146,lng:-70.2536,spots:[],skateshops:[]},
+{id:13,nombre:"Puno",region:"Puno",lat:-15.8402,lng:-70.0219,spots:[],skateshops:[]},
+{id:14,nombre:"Juliaca",region:"Puno",lat:-15.5000,lng:-70.1333,spots:[],skateshops:[]},
+{id:15,nombre:"Cusco",region:"Cusco",lat:-13.5319,lng:-71.9675,spots:[],skateshops:[]},
+{id:16,nombre:"Puerto Maldonado",region:"Madre de Dios",lat:-12.5933,lng:-69.1891,spots:[],skateshops:[]},
+{id:17,nombre:"Ayacucho",region:"Ayacucho",lat:-13.1588,lng:-74.2232,spots:[],skateshops:[]},
+{id:18,nombre:"Huancayo",region:"Junín",lat:-12.0651,lng:-75.2049,spots:[],skateshops:[]},
+{id:19,nombre:"Huánuco",region:"Huánuco",lat:-9.9306,lng:-76.2422,spots:[],skateshops:[]},
+{id:20,nombre:"Pucallpa",region:"Ucayali",lat:-8.3791,lng:-74.5539,spots:[],skateshops:[]},
+{id:21,nombre:"Tarapoto",region:"San Martín",lat:-6.4900,lng:-76.3600,spots:[],skateshops:[]},
+{id:22,nombre:"Iquitos",region:"Loreto",lat:-3.7491,lng:-73.2538,spots:[],skateshops:[]},
+{id:23,nombre:"Cajamarca",region:"Cajamarca",lat:-7.1619,lng:-78.5128,spots:[],skateshops:[]},
+{id:24,nombre:"Ilo",region:"Moquegua",lat:-17.6394,lng:-71.3375,spots:[],skateshops:[]},
+{id:25,nombre:"Mollendo",region:"Arequipa",lat:-17.0231,lng:-72.0147,spots:[],skateshops:[]}
+];
+const PALABRAS_PROHIBIDAS=['mierda','puto','puta','ctm','csm','hdp'];
+const containsProfanity=t=>PALABRAS_PROHIBIDAS.some(w=>t.toLowerCase().includes(w));
+const VisitCounter={
+getStats:()=>JSON.parse(localStorage.getItem('skateable_stats')||'{"pageVisits":0,"uniqueUsers":0,"spots":{},"skateshops":{}}'),
+saveStats:s=>localStorage.setItem('skateable_stats',JSON.stringify(s)),
+incrementPage:()=>{const s=VisitCounter.getStats();s.pageVisits++;VisitCounter.saveStats(s);return s.pageVisits},
+incrementSpot:id=>{const s=VisitCounter.getStats();s.spots[id]=(s.spots[id]||0)+1;VisitCounter.saveStats(s);return s.spots[id]},
+incrementSkateshop:id=>{const s=VisitCounter.getStats();s.skateshops[id]=(s.skateshops[id]||0)+1;VisitCounter.saveStats(s);return s.skateshops[id]},
+addUniqueUser:uid=>{const u=JSON.parse(localStorage.getItem('skateable_unique_users')||'[]');if(!u.includes(uid)){u.push(uid);localStorage.setItem('skateable_unique_users',JSON.stringify(u));const s=VisitCounter.getStats();s.uniqueUsers=u.length;VisitCounter.saveStats(s)}return u.length}
+};
+const AuthSystem={
+getAllUsers:()=>JSON.parse(localStorage.getItem('skateable_users')||'[]'),
+saveUser:u=>{const users=AuthSystem.getAllUsers();const i=users.findIndex(x=>x.id===u.id);if(i>=0)users[i]=u;else users.push(u);localStorage.setItem('skateable_users',JSON.stringify(users))},
+findUser:apodo=>AuthSystem.getAllUsers().find(u=>u.apodo.toLowerCase()===apodo.toLowerCase()),
+getCurrentUser:()=>JSON.parse(localStorage.getItem('skateable_current_user')||'null'),
+login:(u,type)=>localStorage.setItem('skateable_current_user',JSON.stringify({...u,type})),
+logout:()=>localStorage.removeItem('skateable_current_user')
+};
+const CommentSystem={
+getAll:()=>JSON.parse(localStorage.getItem('skateable_comments')||'[]'),
+save:c=>localStorage.setItem('skateable_comments',JSON.stringify(c)),
+add:(type,itemId,userId,userName,text)=>{const c=CommentSystem.getAll();const n={id:Date.now(),type,itemId,userId,userName,text,timestamp:new Date().toISOString(),approved:false};c.push(n);CommentSystem.save(c);return n},
+getByItem:(type,itemId,uid)=>CommentSystem.getAll().filter(c=>c.type===type&&c.itemId===itemId&&(c.approved||c.userId===uid))
+};
+const calculateISK=isk=>(Object.values(isk).reduce((a,b)=>a+b,0)/4).toFixed(1);
+const renderStars=(v,max=5)=>Array.from({length:max},(_,i)=>React.createElement('span',{key:i,className:i<v?'star':'star empty'},'★'));
+const formatNumber=n=>n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");
+function Header({user,userType,onNavigate,setView}){
+return React.createElement('header',{className:'header'},
+React.createElement('div',{className:'header-inner'},
+React.createElement('a',{href:'#',className:'logo',onClick:e=>{e.preventDefault();onNavigate('home')}},
+React.createElement('span',{className:'logo-icon'},'🛹'),'SKATEABLE'),
+React.createElement('nav',{className:'nav'},
+user?React.createElement('div',{className:userType==='registered'?'badge badge-registered':'badge badge-guest'},
+userType==='registered'?'✓ ':'👤 ',user.apodo,
+userType==='guest'&&React.createElement('span',{style:{opacity:0.7,marginLeft:4}},'[INVITADO]')
+):React.createElement(React.Fragment,null,
+React.createElement('a',{href:'#',className:'nav-link',onClick:e=>{e.preventDefault();setView('invitado')}},'Entrar'),
+React.createElement('button',{className:'btn btn-sm btn-primary',onClick:()=>setView('registro')},'Registrarse')
+),
+user&&React.createElement('button',{className:'btn btn-sm',onClick:()=>{AuthSystem.logout();window.location.reload()}},'Salir')
+)));
+}
+function PeruMap({ciudades,onSelectCiudad}){
+const mapRef=useRef(null);
+const mapInstanceRef=useRef(null);
+useEffect(()=>{
+if(mapInstanceRef.current)return;
+const map=L.map(mapRef.current,{center:[-9.19,-75.0152],zoom:5,zoomControl:true,scrollWheelZoom:true});
+mapInstanceRef.current=map;
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+attribution:'© OSM © CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+ciudades.forEach(ciudad=>{
+const hasContent=ciudad.spots.length>0||ciudad.skateshops.length>0;
+const markerIcon=L.divIcon({
+className:'custom-marker'+(hasContent?' has-spots':' empty'),
+iconSize:hasContent?[20,20]:[14,14],
+iconAnchor:hasContent?[10,10]:[7,7]
+});
+const marker=L.marker([ciudad.lat,ciudad.lng],{icon:markerIcon}).addTo(map);
+const popupContent='<div style="padding:16px;min-width:180px;background:#151515;color:#f5f5f0;"><div style="font-family:Bebas Neue,sans-serif;font-size:1.5rem;letter-spacing:1px;">'+ciudad.nombre+'</div><div style="font-family:Space Mono,monospace;font-size:10px;color:#888;text-transform:uppercase;margin-bottom:12px;">'+ciudad.region+'</div><div style="display:flex;gap:16px;margin-bottom:12px;"><div><div style="font-family:Bebas Neue,sans-serif;font-size:1.5rem;color:'+(hasContent?'#ff6b35':'#888')+';">'+ciudad.spots.length+'</div><div style="font-family:Space Mono,monospace;font-size:9px;color:#888;">SPOTS</div></div><div><div style="font-family:Bebas Neue,sans-serif;font-size:1.5rem;color:'+(ciudad.skateshops.length>0?'#22c55e':'#888')+';">'+ciudad.skateshops.length+'</div><div style="font-family:Space Mono,monospace;font-size:9px;color:#888;">SHOPS</div></div></div>'+(hasContent?'<button onclick="window.selectCiudad('+ciudad.id+')" style="width:100%;padding:10px;background:#ff6b35;border:none;color:#0a0a0a;font-family:Space Mono,monospace;font-size:11px;font-weight:700;text-transform:uppercase;cursor:pointer;">Explorar</button>':'<div style="font-family:Space Mono,monospace;font-size:10px;color:#888;text-align:center;padding:8px;border:1px dashed #2a2a2a;">Próximamente</div>')+'</div>';
+marker.bindPopup(popupContent,{className:'city-popup',closeButton:true,maxWidth:250});
+});
+window.selectCiudad=id=>{const c=ciudades.find(x=>x.id===id);if(c)onSelectCiudad(c)};
+return()=>{if(mapInstanceRef.current){mapInstanceRef.current.remove();mapInstanceRef.current=null}};
+},[ciudades,onSelectCiudad]);
+return React.createElement('div',{ref:mapRef,id:'peru-map'});
+}
+function HomeView({onSelectCiudad}){
+const[stats,setStats]=useState({pageVisits:0,uniqueUsers:0});
+useEffect(()=>{VisitCounter.incrementPage();setStats(VisitCounter.getStats())},[]);
+const totalSpots=CIUDADES.reduce((a,c)=>a+c.spots.length,0);
+return React.createElement('div',null,
+React.createElement('section',{className:'hero-map'},
+React.createElement('div',{className:'hero-overlay'},
+React.createElement('div',{className:'hero-content'},
+React.createElement('div',{className:'hero-subtitle'},'Mapa colaborativo de skateabilidad'),
+React.createElement('h1',{className:'hero-title'},'SKATEABLE',React.createElement('br'),React.createElement('span',{style:{color:'var(--primary)'}},'PERÚ')),
+React.createElement('p',{className:'hero-desc'},'Descubre spots, skateparks y skateshops evaluados con el Índice de Skateabilidad. Haz click en cualquier ciudad para explorar.'),
+React.createElement('div',{className:'hero-stats'},
+React.createElement('div',{className:'stat-item'},React.createElement('span',{className:'stat-icon'},'👁️'),React.createElement('div',null,React.createElement('div',{className:'stat-value'},formatNumber(stats.pageVisits)),React.createElement('div',{className:'stat-label'},'visitas'))),
+React.createElement('div',{className:'stat-item'},React.createElement('span',{className:'stat-icon'},'👥'),React.createElement('div',null,React.createElement('div',{className:'stat-value'},formatNumber(stats.uniqueUsers)),React.createElement('div',{className:'stat-label'},'usuarios'))),
+React.createElement('div',{className:'stat-item'},React.createElement('span',{className:'stat-icon'},'📍'),React.createElement('div',null,React.createElement('div',{className:'stat-value'},totalSpots),React.createElement('div',{className:'stat-label'},'spots')))
+))),
+React.createElement('div',{className:'map-container'},React.createElement(PeruMap,{ciudades:CIUDADES,onSelectCiudad})),
+React.createElement('div',{className:'map-legend'},
+React.createElement('div',{className:'legend-item'},React.createElement('div',{className:'legend-dot active'}),React.createElement('span',null,'Ciudad con spots')),
+React.createElement('div',{className:'legend-item'},React.createElement('div',{className:'legend-dot empty'}),React.createElement('span',null,'Próximamente'))
+)),
+React.createElement('section',{className:'section'},
+React.createElement('div',{className:'container'},
+React.createElement('div',{className:'section-subtitle'},'Sistema de evaluación'),
+React.createElement('h2',{className:'section-title'},'¿QUÉ ES EL ISK?'),
+React.createElement('p',{style:{maxWidth:700,marginBottom:40,color:'var(--text-muted)'}},'El Índice de Skateabilidad (ISK) evalúa espacios públicos desde la perspectiva del skateboarding en 4 dimensiones clave.'),
+React.createElement('div',{className:'grid grid-4'},
+[{icon:'🛡️',label:'Seguridad',desc:'Condiciones del entorno'},{icon:'💡',label:'Iluminación',desc:'Calidad lumínica nocturna'},{icon:'♿',label:'Accesibilidad',desc:'Facilidad de acceso'},{icon:'🎯',label:'Funcionamiento',desc:'Aptitud para skate'}].map((item,i)=>
+React.createElement('div',{key:i,className:'isk-item'},
+React.createElement('div',{className:'isk-item-icon'},item.icon),
+React.createElement('div',{className:'isk-item-label'},item.label),
+React.createElement('p',{style:{fontSize:13,color:'var(--text-muted)',marginTop:8}},item.desc)
+))))),
+React.createElement('section',{className:'section'},
+React.createElement('div',{className:'container'},
+React.createElement('div',{className:'section-subtitle'},'Explora'),
+React.createElement('h2',{className:'section-title'},'CIUDADES DISPONIBLES'),
+React.createElement('div',{className:'grid',style:{gridTemplateColumns:'repeat(auto-fill, minmax(180px, 1fr))'}},
+CIUDADES.filter(c=>c.spots.length>0).map(ciudad=>
+React.createElement('div',{key:ciudad.id,className:'card',onClick:()=>onSelectCiudad(ciudad),style:{padding:20}},
+React.createElement('div',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'1.5rem',letterSpacing:1,marginBottom:4}},ciudad.nombre),
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)',textTransform:'uppercase',marginBottom:16}},ciudad.region),
+React.createElement('div',{style:{display:'flex',gap:16}},
+React.createElement('div',null,React.createElement('div',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'1.5rem',color:'var(--primary)'}},ciudad.spots.length),React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:9,color:'var(--text-muted)'}},'SPOTS')),
+React.createElement('div',null,React.createElement('div',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'1.5rem',color:'var(--success)'}},ciudad.skateshops.length),React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:9,color:'var(--text-muted)'}},'SHOPS'))
+))),
+CIUDADES.filter(c=>c.spots.length===0).slice(0,5).map(ciudad=>
+React.createElement('div',{key:ciudad.id,className:'card',style:{padding:20,opacity:0.5,cursor:'default'}},
+React.createElement('div',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'1.3rem',marginBottom:4}},ciudad.nombre),
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)'}},'Próximamente')
+))))),
+React.createElement('section',{className:'section'},
+React.createElement('div',{className:'container'},
+React.createElement('div',{className:'grid grid-2',style:{gap:60}},
+React.createElement('div',null,
+React.createElement('div',{className:'section-subtitle'},'Propósito'),
+React.createElement('h2',{className:'section-title',style:{fontSize:'2.5rem'}},'MISIÓN'),
+React.createElement('p',{style:{color:'var(--text-muted)',lineHeight:1.8}},'Conectar y empoderar a la comunidad skater del Perú mediante el mapeo colaborativo de spots y skateshops, utilizando el ISK como herramienta de evaluación urbana.')),
+React.createElement('div',null,
+React.createElement('div',{className:'section-subtitle'},'Futuro'),
+React.createElement('h2',{className:'section-title',style:{fontSize:'2.5rem'}},'VISIÓN'),
+React.createElement('p',{style:{color:'var(--text-muted)',lineHeight:1.8}},'Ser la plataforma de referencia para la comunidad skater en Perú y Latinoamérica, contribuyendo al reconocimiento del skateboarding como práctica urbana legítima.'))))),
+React.createElement('footer',{className:'footer'},
+React.createElement('div',{className:'footer-grid'},
+React.createElement('div',{className:'footer-brand'},
+React.createElement('div',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'2rem',letterSpacing:2,marginBottom:12}},'🛹 SKATEABLE'),
+React.createElement('p',{style:{fontSize:13,color:'var(--text-muted)',lineHeight:1.7}},'Plataforma colaborativa de mapeo urbano para la comunidad skater del Perú.')),
+React.createElement('div',null,React.createElement('div',{className:'footer-title'},'Explorar'),React.createElement('a',{href:'#',className:'footer-link'},'Mapa'),React.createElement('a',{href:'#',className:'footer-link'},'Ciudades'),React.createElement('a',{href:'#',className:'footer-link'},'Spots')),
+React.createElement('div',null,React.createElement('div',{className:'footer-title'},'Proyecto'),React.createElement('a',{href:'#',className:'footer-link'},'Sobre ISK'),React.createElement('a',{href:'#',className:'footer-link'},'Metodología')),
+React.createElement('div',null,React.createElement('div',{className:'footer-title'},'Comunidad'),React.createElement('a',{href:'#',className:'footer-link'},'Registrarse'),React.createElement('a',{href:'#',className:'footer-link'},'Sugerir spot'))),
+React.createElement('div',{className:'footer-copy'},
+React.createElement('span',null,'© 2025 SKATEABLE — Diego Alejandro'),
+React.createElement('span',null,'Maestría en Arquitectura y Sostenibilidad — Universidad Ricardo Palma'))));
+}
+function CiudadView({ciudad,onBack,onSelectSpot,onSelectShop}){
+const[activeTab,setActiveTab]=useState('spots');
+const stats=VisitCounter.getStats();
+return React.createElement('div',{style:{paddingTop:64}},
+React.createElement('div',{style:{background:'var(--bg-card)',borderBottom:'1px solid var(--border)',padding:'40px 20px'}},
+React.createElement('div',{className:'container'},
+React.createElement('button',{onClick:onBack,className:'btn btn-sm',style:{marginBottom:24}},'← Volver al mapa'),
+React.createElement('div',{style:{display:'flex',alignItems:'flex-end',justifyContent:'space-between',flexWrap:'wrap',gap:20}},
+React.createElement('div',null,
+React.createElement('div',{className:'section-subtitle'},ciudad.region),
+React.createElement('h1',{className:'section-title',style:{marginBottom:0}},ciudad.nombre.toUpperCase())),
+ciudad.arcgisUrl&&React.createElement('a',{href:ciudad.arcgisUrl,target:'_blank',rel:'noopener noreferrer',className:'btn'},'🗺️ Ver mapa ArcGIS')))),
+React.createElement('div',{style:{borderBottom:'1px solid var(--border)',background:'var(--bg-dark)'}},
+React.createElement('div',{className:'container',style:{display:'flex'}},
+React.createElement('button',{className:'tab'+(activeTab==='spots'?' active':''),onClick:()=>setActiveTab('spots')},'Spots ('+ciudad.spots.length+')'),
+React.createElement('button',{className:'tab'+(activeTab==='skateshops'?' active':''),onClick:()=>setActiveTab('skateshops')},'Skateshops ('+ciudad.skateshops.length+')'))),
+React.createElement('div',{className:'section'},
+React.createElement('div',{className:'container'},
+activeTab==='spots'?(
+ciudad.spots.length>0?
+React.createElement('div',{className:'grid grid-3'},
+ciudad.spots.map(spot=>
+React.createElement('div',{key:spot.id,className:'card spot-card',onClick:()=>onSelectSpot(spot)},
+React.createElement('img',{src:spot.foto,alt:spot.nombre,className:'spot-image'}),
+React.createElement('div',{className:'spot-content'},
+React.createElement('div',{className:'spot-type'},spot.tipo),
+React.createElement('h3',{className:'spot-name'},spot.nombre),
+React.createElement('div',{className:'spot-meta'},
+React.createElement('div',{className:'spot-isk'},React.createElement('span',{className:'spot-isk-value'},calculateISK(spot.isk)),React.createElement('span',{className:'spot-isk-label'},'ISK')),
+React.createElement('div',{className:'spot-visits'},'👁️ ',(stats.spots[spot.id]||0))))))
+):React.createElement('div',{className:'text-center',style:{padding:60,color:'var(--text-muted)'}},React.createElement('div',{style:{fontSize:48,marginBottom:16}},'📍'),React.createElement('p',null,'No hay spots registrados aún'))
+):(
+ciudad.skateshops.length>0?
+React.createElement('div',{className:'grid grid-3'},
+ciudad.skateshops.map(shop=>
+React.createElement('div',{key:shop.id,className:'card spot-card',onClick:()=>onSelectShop(shop)},
+React.createElement('img',{src:shop.foto,alt:shop.nombre,className:'spot-image'}),
+React.createElement('div',{className:'spot-content'},
+React.createElement('div',{className:'spot-type',style:{color:'var(--success)'}},'Skateshop'),
+React.createElement('h3',{className:'spot-name'},shop.nombre),
+React.createElement('div',{className:'spot-meta'},
+React.createElement('div',{className:'spot-isk'},React.createElement('span',{className:'spot-isk-value',style:{color:'var(--success)'}},shop.isk),React.createElement('span',{className:'spot-isk-label'},'/ 5')),
+React.createElement('div',{className:'spot-visits'},'👁️ ',(stats.skateshops[shop.id]||0))))))
+):React.createElement('div',{className:'text-center',style:{padding:60,color:'var(--text-muted)'}},React.createElement('div',{style:{fontSize:48,marginBottom:16}},'🛒'),React.createElement('p',null,'No hay skateshops registradas aún'))
+))));
+}
+function SpotView({spot,user,userType,onBack,setView}){
+const[comments,setComments]=useState([]);
+const[newComment,setNewComment]=useState('');
+const[visits,setVisits]=useState(0);
+useEffect(()=>{
+setVisits(VisitCounter.incrementSpot(spot.id));
+setComments(user?CommentSystem.getByItem('spot',spot.id,user.id):CommentSystem.getByItem('spot',spot.id,null).filter(c=>c.approved));
+},[spot.id,user]);
+const handleSubmit=()=>{
+if(!newComment.trim())return;
+if(containsProfanity(newComment)){alert('Comentario contiene palabras no permitidas.');return}
+setComments([...comments,CommentSystem.add('spot',spot.id,user.id,user.apodo,newComment)]);
+setNewComment('');
+alert('Comentario enviado. Será visible tras aprobación.');
+};
+return React.createElement('div',{style:{paddingTop:64}},
+React.createElement('div',{style:{background:'var(--bg-card)',borderBottom:'1px solid var(--border)',padding:'24px 20px'}},
+React.createElement('div',{className:'container'},React.createElement('button',{onClick:onBack,className:'btn btn-sm'},'← Volver'))),
+React.createElement('div',{className:'section'},
+React.createElement('div',{className:'container'},
+React.createElement('div',{className:'grid',style:{gridTemplateColumns:'2fr 1fr',gap:40}},
+React.createElement('div',null,
+React.createElement('img',{src:spot.foto,alt:spot.nombre,style:{width:'100%',height:400,objectFit:'cover',marginBottom:24}}),
+React.createElement('div',{className:'spot-type',style:{marginBottom:8}},spot.tipo),
+React.createElement('h1',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'2.5rem',letterSpacing:1,marginBottom:8}},spot.nombre),
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:11,color:'var(--text-muted)',marginBottom:24}},'👁️ '+visits+' visitas'),
+React.createElement('p',{style:{marginBottom:24,lineHeight:1.8}},spot.descripcion),
+React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginBottom:40}},
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:20}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)',textTransform:'uppercase',marginBottom:8}},'🕐 Horarios'),
+React.createElement('p',{style:{fontSize:14}},spot.horarios)),
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:20}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)',textTransform:'uppercase',marginBottom:8}},'⚠️ Precauciones'),
+React.createElement('p',{style:{fontSize:14}},spot.precauciones))),
+React.createElement('h3',{style:{fontFamily:"'Space Mono', monospace",fontSize:12,textTransform:'uppercase',letterSpacing:1,marginBottom:16}},'Evaluación ISK'),
+React.createElement('div',{className:'isk-grid'},
+[{key:'seguridad',icon:'🛡️',label:'Seguridad'},{key:'iluminacion',icon:'💡',label:'Iluminación'},{key:'accesibilidad',icon:'♿',label:'Accesibilidad'},{key:'funcionamiento',icon:'🎯',label:'Funcionamiento'}].map(item=>
+React.createElement('div',{key:item.key,className:'isk-item'},
+React.createElement('div',{className:'isk-item-icon'},item.icon),
+React.createElement('div',{className:'isk-item-label'},item.label),
+React.createElement('div',{className:'isk-item-value'},spot.isk[item.key]),
+React.createElement('div',{className:'isk-stars'},renderStars(spot.isk[item.key]))))),
+React.createElement('div',{style:{marginTop:60}},
+React.createElement('h3',{style:{fontFamily:"'Space Mono', monospace",fontSize:12,textTransform:'uppercase',letterSpacing:1,marginBottom:24}},'Comentarios'),
+userType==='registered'?
+React.createElement('div',{style:{marginBottom:24}},
+React.createElement('textarea',{className:'input',placeholder:'Comparte tu experiencia...',value:newComment,onChange:e=>setNewComment(e.target.value),rows:3,style:{resize:'vertical'}}),
+React.createElement('button',{className:'btn btn-primary',onClick:handleSubmit,style:{marginTop:12}},'Enviar')):
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px dashed var(--border)',padding:24,textAlign:'center',marginBottom:24}},
+React.createElement('p',{style:{color:'var(--text-muted)',marginBottom:12}},'Regístrate para comentar'),
+React.createElement('button',{className:'btn btn-primary',onClick:()=>setView('registro')},'Registrarse')),
+comments.length>0?comments.map(c=>
+React.createElement('div',{key:c.id,className:'comment'+(c.approved?'':' comment-pending')},
+React.createElement('div',{className:'comment-header'},
+React.createElement('span',{className:'comment-author'},c.userName),
+React.createElement('span',{className:'comment-date'},new Date(c.timestamp).toLocaleDateString('es-PE')+(c.approved?'':' (Pendiente)'))),
+React.createElement('p',{className:'comment-text'},c.text))
+):React.createElement('p',{style:{color:'var(--text-muted)'}},'No hay comentarios aún.'))),
+React.createElement('div',null,
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:32,textAlign:'center',position:'sticky',top:84}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,textTransform:'uppercase',color:'var(--text-muted)'}},'Índice de Skateabilidad'),
+React.createElement('div',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'6rem',color:'var(--primary)',lineHeight:1}},calculateISK(spot.isk)),
+React.createElement('div',{className:'isk-stars',style:{justifyContent:'center',marginTop:12}},renderStars(Math.round(parseFloat(calculateISK(spot.isk)))))))
+))));
+}
+function SkateshopView({shop,user,userType,onBack,setView}){
+const[comments,setComments]=useState([]);
+const[newComment,setNewComment]=useState('');
+const[visits,setVisits]=useState(0);
+useEffect(()=>{
+setVisits(VisitCounter.incrementSkateshop(shop.id));
+setComments(user?CommentSystem.getByItem('skateshop',shop.id,user.id):CommentSystem.getByItem('skateshop',shop.id,null).filter(c=>c.approved));
+},[shop.id,user]);
+const handleSubmit=()=>{
+if(!newComment.trim())return;
+if(containsProfanity(newComment)){alert('Reseña contiene palabras no permitidas.');return}
+setComments([...comments,CommentSystem.add('skateshop',shop.id,user.id,user.apodo,newComment)]);
+setNewComment('');
+alert('Reseña enviada. Será visible tras aprobación.');
+};
+return React.createElement('div',{style:{paddingTop:64}},
+React.createElement('div',{style:{background:'var(--bg-card)',borderBottom:'1px solid var(--border)',padding:'24px 20px'}},
+React.createElement('div',{className:'container'},React.createElement('button',{onClick:onBack,className:'btn btn-sm'},'← Volver'))),
+React.createElement('div',{className:'section'},
+React.createElement('div',{className:'container'},
+React.createElement('div',{className:'grid',style:{gridTemplateColumns:'2fr 1fr',gap:40}},
+React.createElement('div',null,
+React.createElement('img',{src:shop.foto,alt:shop.nombre,style:{width:'100%',height:400,objectFit:'cover',marginBottom:24}}),
+React.createElement('div',{className:'spot-type',style:{color:'var(--success)',marginBottom:8}},'Skateshop'),
+React.createElement('h1',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'2.5rem',letterSpacing:1,marginBottom:8}},shop.nombre),
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:11,color:'var(--text-muted)',marginBottom:24}},'👁️ '+visits+' visitas'),
+React.createElement('p',{style:{marginBottom:24,lineHeight:1.8}},shop.descripcion),
+React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(2, 1fr)',gap:16,marginBottom:32}},
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:20}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)',textTransform:'uppercase',marginBottom:8}},'📍 Dirección'),
+React.createElement('p',{style:{fontSize:14}},shop.direccion),
+React.createElement('p',{style:{fontSize:12,color:'var(--text-muted)'}},shop.referencia)),
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:20}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)',textTransform:'uppercase',marginBottom:8}},'🕐 Horarios'),
+React.createElement('p',{style:{fontSize:14}},shop.horarios)),
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:20}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)',textTransform:'uppercase',marginBottom:8}},'📞 Contacto'),
+React.createElement('p',{style:{fontSize:14}},shop.telefono)),
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:20}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,color:'var(--text-muted)',textTransform:'uppercase',marginBottom:8}},'📱 Redes'),
+React.createElement('p',{style:{fontSize:14}},shop.instagram))),
+React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginBottom:40}},
+React.createElement('div',null,
+React.createElement('h4',{style:{fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',color:'var(--text-muted)',marginBottom:12}},'Productos'),
+React.createElement('div',{style:{display:'flex',flexWrap:'wrap',gap:8}},shop.productos.map((p,i)=>React.createElement('span',{key:i,className:'badge'},p)))),
+React.createElement('div',null,
+React.createElement('h4',{style:{fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',color:'var(--text-muted)',marginBottom:12}},'Servicios'),
+React.createElement('div',{style:{display:'flex',flexWrap:'wrap',gap:8}},shop.servicios.map((s,i)=>React.createElement('span',{key:i,className:'badge'},s))))),
+React.createElement('div',{style:{marginTop:40}},
+React.createElement('h3',{style:{fontFamily:"'Space Mono', monospace",fontSize:12,textTransform:'uppercase',letterSpacing:1,marginBottom:24}},'Reseñas'),
+userType==='registered'?
+React.createElement('div',{style:{marginBottom:24}},
+React.createElement('textarea',{className:'input',placeholder:'Comparte tu experiencia...',value:newComment,onChange:e=>setNewComment(e.target.value),rows:3}),
+React.createElement('button',{className:'btn btn-primary',onClick:handleSubmit,style:{marginTop:12}},'Enviar')):
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px dashed var(--border)',padding:24,textAlign:'center',marginBottom:24}},
+React.createElement('p',{style:{color:'var(--text-muted)',marginBottom:12}},'Regístrate para dejar reseñas'),
+React.createElement('button',{className:'btn btn-primary',onClick:()=>setView('registro')},'Registrarse')),
+comments.length>0?comments.map(c=>
+React.createElement('div',{key:c.id,className:'comment'+(c.approved?'':' comment-pending')},
+React.createElement('div',{className:'comment-header'},
+React.createElement('span',{className:'comment-author'},c.userName),
+React.createElement('span',{className:'comment-date'},new Date(c.timestamp).toLocaleDateString('es-PE'))),
+React.createElement('p',{className:'comment-text'},c.text))
+):React.createElement('p',{style:{color:'var(--text-muted)'}},'No hay reseñas aún.'))),
+React.createElement('div',null,
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:32,textAlign:'center',position:'sticky',top:84}},
+React.createElement('div',{style:{fontFamily:"'Space Mono', monospace",fontSize:10,textTransform:'uppercase',color:'var(--text-muted)'}},'Calificación'),
+React.createElement('div',{style:{fontFamily:"'Bebas Neue', sans-serif",fontSize:'6rem',color:'var(--success)',lineHeight:1}},shop.isk),
+React.createElement('div',{className:'isk-stars',style:{justifyContent:'center',marginTop:12}},renderStars(Math.round(shop.isk))),
+React.createElement('div',{style:{marginTop:16,fontFamily:"'Space Mono', monospace",fontSize:11,color:'var(--text-muted)'}},shop.especialidad)))
+))));
+}
+function RegistroView({onRegister}){
+const[formData,setFormData]=useState({apodo:'',email:'',ciudad:'',barrio:'',edad:''});
+const handleSubmit=e=>{
+e.preventDefault();
+if(!formData.apodo||!formData.email||!formData.ciudad){alert('Completa los campos obligatorios');return}
+if(AuthSystem.findUser(formData.apodo)){alert('Este apodo ya está en uso');return}
+const newUser={id:formData.apodo.toLowerCase()+'_'+Date.now(),...formData,createdAt:new Date().toISOString()};
+AuthSystem.saveUser(newUser);
+VisitCounter.addUniqueUser(newUser.id);
+onRegister(newUser,'registered');
+};
+return React.createElement('div',{style:{paddingTop:64}},
+React.createElement('div',{className:'section'},
+React.createElement('div',{className:'container',style:{maxWidth:600}},
+React.createElement('div',{className:'text-center',style:{marginBottom:48}},
+React.createElement('div',{className:'section-subtitle'},'Únete a la comunidad'),
+React.createElement('h1',{className:'section-title'},'REGÍSTRATE')),
+React.createElement('div',{style:{background:'var(--bg-card)',border:'1px solid var(--border)',padding:24,marginBottom:32}},
+React.createElement('h3',{style:{fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',color:'var(--primary)',marginBottom:16}},'✨ Beneficios de registrarte'),
+React.createElement('ul',{style:{listStyle:'none',display:'grid',gap:8}},
+['Comentar y calificar spots','Sugerir nuevos lugares','Check-in GPS','Acceso a descuentos (próximamente)','Participar en sorteos (próximamente)'].map((b,i)=>
+React.createElement('li',{key:i,style:{display:'flex',alignItems:'center',gap:8,fontSize:14}},
+React.createElement('span',{style:{color:'var(--success)'}},'✓'),b)))),
+React.createElement('form',{onSubmit:handleSubmit},
+React.createElement('div',{style:{display:'grid',gap:16}},
+React.createElement('div',null,
+React.createElement('label',{style:{display:'block',fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',marginBottom:8}},'Apodo *'),
+React.createElement('input',{type:'text',className:'input',placeholder:'Tu nombre en la escena',value:formData.apodo,onChange:e=>setFormData({...formData,apodo:e.target.value})})),
+React.createElement('div',null,
+React.createElement('label',{style:{display:'block',fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',marginBottom:8}},'Email *'),
+React.createElement('input',{type:'email',className:'input',placeholder:'tu@email.com',value:formData.email,onChange:e=>setFormData({...formData,email:e.target.value})})),
+React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}},
+React.createElement('div',null,
+React.createElement('label',{style:{display:'block',fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',marginBottom:8}},'Ciudad *'),
+React.createElement('select',{className:'select',value:formData.ciudad,onChange:e=>setFormData({...formData,ciudad:e.target.value})},
+React.createElement('option',{value:''},'Selecciona'),
+CIUDADES.map(c=>React.createElement('option',{key:c.id,value:c.nombre},c.nombre)))),
+React.createElement('div',null,
+React.createElement('label',{style:{display:'block',fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',marginBottom:8}},'Barrio/Zona'),
+React.createElement('input',{type:'text',className:'input',placeholder:'Ej: San Isidro',value:formData.barrio,onChange:e=>setFormData({...formData,barrio:e.target.value})}))),
+React.createElement('div',null,
+React.createElement('label',{style:{display:'block',fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',marginBottom:8}},'Edad'),
+React.createElement('input',{type:'number',className:'input',placeholder:'18',min:'10',max:'99',value:formData.edad,onChange:e=>setFormData({...formData,edad:e.target.value}),style:{maxWidth:120}})),
+React.createElement('button',{type:'submit',className:'btn btn-primary',style:{width:'100%',marginTop:16,padding:16}},'Crear cuenta'))),
+React.createElement('p',{style:{textAlign:'center',marginTop:24,fontSize:13,color:'var(--text-muted)'}},'Próximamente: Verificación con Google, Facebook y Apple'))));
+}
+function InvitadoView({onEnter}){
+const[apodo,setApodo]=useState('');
+const[ciudad,setCiudad]=useState('');
+const handleSubmit=e=>{
+e.preventDefault();
+if(!apodo||!ciudad){alert('Completa ambos campos');return}
+const guestUser={id:'guest_'+apodo.toLowerCase()+'_'+Date.now(),apodo,ciudad};
+VisitCounter.addUniqueUser(guestUser.id);
+onEnter(guestUser,'guest');
+};
+return React.createElement('div',{style:{paddingTop:64}},
+React.createElement('div',{className:'section'},
+React.createElement('div',{className:'container',style:{maxWidth:500}},
+React.createElement('div',{className:'text-center',style:{marginBottom:48}},
+React.createElement('div',{className:'section-subtitle'},'Acceso rápido'),
+React.createElement('h1',{className:'section-title'},'ENTRAR COMO INVITADO')),
+React.createElement('div',{style:{background:'rgba(255, 107, 53, 0.1)',border:'1px solid var(--primary)',padding:20,marginBottom:32,fontSize:13}},
+React.createElement('p',null,'👤 Como invitado puedes explorar todo el contenido. Para comentar y acceder a beneficios, ',React.createElement('strong',null,'regístrate gratis.'))),
+React.createElement('form',{onSubmit:handleSubmit},
+React.createElement('div',{style:{display:'grid',gap:16}},
+React.createElement('div',null,
+React.createElement('label',{style:{display:'block',fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',marginBottom:8}},'Apodo'),
+React.createElement('input',{type:'text',className:'input',placeholder:'Cómo te llaman',value:apodo,onChange:e=>setApodo(e.target.value)})),
+React.createElement('div',null,
+React.createElement('label',{style:{display:'block',fontFamily:"'Space Mono', monospace",fontSize:11,textTransform:'uppercase',marginBottom:8}},'Ciudad'),
+React.createElement('select',{className:'select',value:ciudad,onChange:e=>setCiudad(e.target.value)},
+React.createElement('option',{value:''},'Selecciona tu ciudad'),
+CIUDADES.map(c=>React.createElement('option',{key:c.id,value:c.nombre},c.nombre)))),
+React.createElement('button',{type:'submit',className:'btn',style:{width:'100%',marginTop:8}},'Entrar'))))));
+}
+function App(){
+const[view,setView]=useState('home');
+const[selectedCiudad,setSelectedCiudad]=useState(null);
+const[selectedSpot,setSelectedSpot]=useState(null);
+const[selectedShop,setSelectedShop]=useState(null);
+const[user,setUser]=useState(null);
+const[userType,setUserType]=useState(null);
+useEffect(()=>{
+const currentUser=AuthSystem.getCurrentUser();
+if(currentUser){setUser(currentUser);setUserType(currentUser.type)}
+},[]);
+const handleAccess=(userData,type)=>{
+setUser(userData);setUserType(type);AuthSystem.login(userData,type);setView('home');
+};
+const handleNavigate=dest=>{setView('home');setSelectedCiudad(null);setSelectedSpot(null);setSelectedShop(null)};
+const renderView=()=>{
+if(view==='registro')return React.createElement(RegistroView,{onRegister:handleAccess});
+if(view==='invitado')return React.createElement(InvitadoView,{onEnter:handleAccess});
+if(selectedShop)return React.createElement(SkateshopView,{shop:selectedShop,user,userType,onBack:()=>setSelectedShop(null),setView});
+if(selectedSpot)return React.createElement(SpotView,{spot:selectedSpot,user,userType,onBack:()=>setSelectedSpot(null),setView});
+if(selectedCiudad)return React.createElement(CiudadView,{ciudad:selectedCiudad,onBack:()=>setSelectedCiudad(null),onSelectSpot:setSelectedSpot,onSelectShop:setSelectedShop});
+return React.createElement(HomeView,{onSelectCiudad:setSelectedCiudad});
+};
+return React.createElement('div',null,
+React.createElement(Header,{user,userType,onNavigate:handleNavigate,setView}),
+React.createElement('main',null,renderView()));
+}
+const root=ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+  </script>
+</body>
+</html>
